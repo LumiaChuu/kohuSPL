@@ -177,6 +177,11 @@ body.dark .blob-2 { background: #fb923c; }
 header {
     text-align: center;
     padding-top: 8px;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 20px 40px var(--shadow);
 }
 
 .header-top {
@@ -217,12 +222,16 @@ h1 {
     margin-bottom: 6px;
     background: linear-gradient(135deg, var(--text) 0%, var(--primary) 100%);
     -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    -webkit-text-fill-color: var(--text);
     background-clip: text;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.25));
 }
 
 body.dark h1 {
+    color: #f8fafc;
     background: linear-gradient(135deg, #f8fafc 0%, var(--primary) 100%);
+    -webkit-text-fill-color: #f8fafc;
+    filter: drop-shadow(0 2px 8px rgba(0,0,0,0.45));
 }
 
 .subtitle {
