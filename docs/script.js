@@ -64,10 +64,13 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     // --- THEME (light / dark) ---
-    const THEME_KEY = 'kohuspl-theme';
+    const THEME_KEY = 'ororaiss-theme';
     function getSavedTheme() {
         const saved = localStorage.getItem(THEME_KEY);
         if (saved) return saved;
+        // Migrasi dari kunci lama
+        const legacy = localStorage.getItem('kohuspl-theme');
+        if (legacy) return legacy;
         return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }
     function applyTheme(theme) {
@@ -243,12 +246,13 @@ document.addEventListener('DOMContentLoaded', function() {
         updateFinancials(params);
     }
 
+    // Semantika benar: daya semakin tinggi, tingkat semakin baik.
     function powerLevel(power, maxPower) {
         const ratio = maxPower > 0 ? power / maxPower : 0;
         if (ratio <= 0) return 'off';
-        if (ratio < 0.33) return 'good';
-        if (ratio < 0.7) return 'warn';
-        return 'bad';
+        if (ratio < 0.33) return 'low';
+        if (ratio < 0.7) return 'fair';
+        return 'good';
     }
 
     function updateDisplayValues(params, solarAngles) {
@@ -264,12 +268,22 @@ document.addEventListener('DOMContentLoaded', function() {
         dom.values.efficiency.textContent = `${(params.baseEfficiency * 100).toFixed(1)}%`;
         dom.values.angle.textContent = `${params.panelAngle}°`;
 
+        // Aksesibilitas slider
+        dom.sliders.day.setAttribute('aria-valuenow', params.day);
+        dom.sliders.time.setAttribute('aria-valuenow', params.time);
+        dom.sliders.cloud.setAttribute('aria-valuenow', Math.round(params.cloudCover * 100));
+        dom.sliders.temp.setAttribute('aria-valuenow', params.temp);
+        dom.sliders.area.setAttribute('aria-valuenow', params.area);
+        dom.sliders.efficiency.setAttribute('aria-valuenow', (params.baseEfficiency * 100).toFixed(1));
+        dom.sliders.angle.setAttribute('aria-valuenow', params.panelAngle);
+
         // Day / night status
         const isNight = solarAngles.altitude <= 0;
         dom.status.textContent = isNight ? 'Malam' : 'Siang';
         dom.status.className = 'status-badge' + (isNight ? ' night' : '');
 
-        // Power indicator color (updated with real power in updateVisualization)
+        // Tahun di footer
+        document.getElementById('year').textContent = new Date().getFullYear();
     }
 
     function updateVisualization(params, solarAngles, power) {
@@ -284,7 +298,7 @@ document.addEventListener('DOMContentLoaded', function() {
         dom.visuals.sun.style.opacity = isNight ? 0 : 1;
 
         dom.visuals.moon.style.left = `${sunX}%`;
-        dom.visuals.moon.style.top = `${90 + Math.abs(solarAngles.altitude)}%`;
+        dom.visuals.moon.style.top = `${Math.min(100, 90 - solarAngles.altitude)}%`;
         dom.visuals.moon.style.opacity = isNight ? 1 : 0;
 
         // Stars
@@ -298,11 +312,15 @@ document.addEventListener('DOMContentLoaded', function() {
         dom.visuals.sunRays.style.left = `${sunX}%`;
         dom.visuals.sunRays.style.top = `${sunY}%`;
 
-        // Sky color: day blue gradient → night dark gradient
+        // Sky color: gunakan variabel CSS agar menghormati tema gelap/terang
+        const dayTop = getComputedStyle(document.documentElement).getPropertyValue('--sky-day-top').trim();
+        const dayBottom = getComputedStyle(document.documentElement).getPropertyValue('--sky-day-bottom').trim();
+        const nightTop = getComputedStyle(document.documentElement).getPropertyValue('--sky-night-top').trim();
+        const nightBottom = getComputedStyle(document.documentElement).getPropertyValue('--sky-night-bottom').trim();
         const t = isNight ? 1 : Math.max(0, solarAngles.altitude / 90);
-        const hslTop = `hsl(200, 70%, ${50 - t * 50}%)`;
-        const hslBottom = `hsl(210, 70%, ${20 + t * 10}%)`;
-        dom.visuals.sky.style.background = `linear-gradient(to bottom, ${hslTop}, ${hslBottom})`;
+        const r1 = interpolateColor(dayTop, nightTop, t);
+        const r2 = interpolateColor(dayBottom, nightBottom, t);
+        dom.visuals.sky.style.background = `linear-gradient(to bottom, ${r1}, ${r2})`;
 
         // Cloud animation
         dom.visuals.clouds.forEach((cloud, i) => {
@@ -318,8 +336,9 @@ document.addEventListener('DOMContentLoaded', function() {
         const powerRatio = Math.min(power / maxPower, 1);
         const level = powerLevel(power, maxPower);
         const glowColor = level === 'good' ? 'rgba(34, 197, 94, 0.6)' :
-                          level === 'warn' ? 'rgba(234, 179, 8, 0.6)' :
-                          'rgba(239, 68, 68, 0.6)';
+                          level === 'fair' ? 'rgba(234, 179, 8, 0.6)' :
+                          level === 'low' ? 'rgba(239, 68, 68, 0.6)' :
+                          'rgba(148, 163, 184, 0.2)';
         dom.visuals.panel.style.boxShadow = `0 0 ${20 * powerRatio}px 6px ${glowColor}`;
 
         if (power > 0) {
@@ -333,7 +352,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         // Power indicator dot
-        const dotColors = { off: '#94a3b8', good: '#22c55e', warn: '#eab308', bad: '#ef4444' };
+        const dotColors = { off: '#94a3b8', low: '#ef4444', fair: '#eab308', good: '#22c55e' };
         dom.powerIndicator.style.backgroundColor = dotColors[level];
         dom.powerIndicator.style.boxShadow = `0 0 10px ${dotColors[level]}`;
 
@@ -353,6 +372,23 @@ document.addEventListener('DOMContentLoaded', function() {
         dom.outputs.power.textContent = `${power.toFixed(1)} W`;
         dom.outputs.power.className = 'metric-value' + (level === 'off' ? '' : ' ' + level);
         dom.outputs.actualEfficiency.textContent = `${(actualEfficiency * 100).toFixed(1)}%`;
+    }
+
+    // Interpolasi warna antara dua warna (hex atau rgb) dengan faktor t [0,1].
+    function interpolateColor(c1, c2, t) {
+        const parseHex = h => {
+            const m = h.match(/^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i);
+            return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : null;
+        };
+        const parse = c => {
+            if (c.startsWith('#')) return parseHex(c);
+            const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+            return m ? [+m[1], +m[2], +m[3]] : null;
+        };
+        const a = parse(c1), b = parse(c2);
+        if (!a || !b) return c2;
+        const rgb = a.map((v, i) => Math.round(v + (b[i] - v) * t));
+        return `rgb(${rgb.join(', ')})`;
     }
 
     function updateFinancials(params) {
@@ -397,8 +433,8 @@ document.addEventListener('DOMContentLoaded', function() {
             labels.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
         }
 
-        // Gradient stroke for the chart line
-        const gradient = ctx.createLinearGradient(0, 0, 0, 320);
+        // Gradient stroke untuk garis chart (tinggi menyesuaikan canvas)
+        const gradient = ctx.createLinearGradient(0, 0, 0, ctx.canvas.height || 320);
         gradient.addColorStop(0, 'rgba(14, 165, 233, 0.9)');
         gradient.addColorStop(1, 'rgba(14, 165, 233, 0.35)');
 
@@ -496,7 +532,6 @@ document.addEventListener('DOMContentLoaded', function() {
             dom.sliders.time.value = 5;
             dom.buttons.animate.textContent = '⏹️ Hentikan Animasi';
             dom.buttons.animate.className = 'button-secondary';
-            let lastTime = performance.now();
             animationInterval = setInterval(() => {
                 let currentTime = parseFloat(dom.sliders.time.value);
                 currentTime += 0.25;

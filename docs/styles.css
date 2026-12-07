@@ -818,14 +818,10 @@ body.dark .metric {
     font-variant-numeric: tabular-nums;
 }
 
-.metric-value.hi {
-    color: var(--primary);
-}
-
-/* Metric value color by level */
-.metric-value.good { color: var(--power-low); }
-.metric-value.warn { color: var(--power-mid); }
-.metric-value.bad  { color: var(--power-high); }
+/* Metric value color by level (daya tinggi = hijau/baik) */
+.metric-value.low   { color: var(--power-high); }
+.metric-value.fair  { color: var(--power-mid); }
+.metric-value.good  { color: var(--power-low); }
 
 /* Chart */
 .chart-container {
