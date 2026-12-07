@@ -21,8 +21,11 @@
         <div class="blob blob-3"></div>
     </div>
     <div class="container">
-        <header>
-            <img src="kohutech-logo.svg" alt="Ororaiss Logo" class="logo">
+        <header class="fade-in-up">
+            <div class="header-top">
+                <img src="kohutech-logo.svg" alt="Ororaiss Logo" class="logo">
+                <div class="power-indicator" id="power-indicator" title="Indikator daya panel"></div>
+            </div>
             <h1>Simulasi Panel Surya Interaktif</h1>
             <p class="subtitle">Hasilkan estimasi daya, energi, dan ROI instalasi surya Anda secara real-time.</p>
             <div class="header-controls">
@@ -31,9 +34,9 @@
             </div>
         </header>
 
-        <main class="simulation-container">
-            <div class="controls">
-                <h2>Parameter Simulasi</h2>
+        <main class="simulation-container fade-in-up" style="animation-delay: 0.1s">
+            <div class="controls fade-in-up" style="animation-delay: 0.2s">
+                <h2>☀️ Parameter Simulasi</h2>
                 <div class="control-group">
                     <label for="day-of-year">Hari ke- (1–365)</label>
                     <input type="range" id="day-of-year" min="1" max="365" value="172" aria-labelledby="day-of-year day-value">
@@ -55,7 +58,7 @@
                     <span id="temperature-value">25°C</span>
                 </div>
 
-                <h2>Parameter Panel</h2>
+                <h2>📐 Parameter Panel</h2>
                 <div class="control-group">
                     <label for="panel-area">Luas Panel (m²)</label>
                     <input type="range" id="panel-area" min="1" max="50" value="10" aria-labelledby="panel-area area-value">
@@ -72,7 +75,7 @@
                     <span id="angle-value">15°</span>
                 </div>
 
-                <h2>Parameter Finansial</h2>
+                <h2>💰 Parameter Finansial</h2>
                 <div class="control-group">
                     <label for="system-cost">Biaya Sistem (Rp)</label>
                     <input type="number" id="system-cost" value="25000000" step="1000000" min="0">
@@ -88,8 +91,9 @@
                 </div>
             </div>
 
-            <div class="visualization">
+            <div class="visualization fade-in-up" style="animation-delay: 0.3s">
                 <div class="sky" id="sky">
+                    <div class="sun-rays" id="sun-rays"></div>
                     <div class="sun" id="sun"></div>
                     <div class="moon" id="moon"></div>
                     <div class="stars" id="stars"></div>
@@ -112,31 +116,31 @@
             </div>
         </main>
 
-        <section class="output-container">
-            <h2>Hasil & Analisis</h2>
+        <section class="output-container fade-in-up" style="animation-delay: 0.4s">
+            <h2>📊 Hasil & Analisis</h2>
             <div class="output-metrics">
                 <div class="metric">
-                    <span class="metric-label">Daya Saat Ini</span>
+                    <span class="metric-label">⚡ Daya Saat Ini</span>
                     <span id="current-power" class="metric-value">0 W</span>
                 </div>
                 <div class="metric">
-                    <span class="metric-label">Energi Harian (Estimasi)</span>
+                    <span class="metric-label">⚡ Energi Harian (Estimasi)</span>
                     <span id="daily-energy" class="metric-value">0 kWh</span>
                 </div>
                 <div class="metric">
-                    <span class="metric-label">Efisiensi Aktual</span>
+                    <span class="metric-label">📈 Efisiensi Aktual</span>
                     <span id="actual-efficiency" class="metric-value">0%</span>
                 </div>
                 <div class="metric">
-                    <span class="metric-label">Penghematan Bulanan</span>
+                    <span class="metric-label">💵 Penghematan Bulanan</span>
                     <span id="monthly-savings" class="metric-value">Rp 0</span>
                 </div>
                 <div class="metric">
-                    <span class="metric-label">Return on Investment (ROI)</span>
+                    <span class="metric-label">⏱️ Return on Investment</span>
                     <span id="roi" class="metric-value">~ 0 tahun</span>
                 </div>
                 <div class="metric">
-                    <span class="metric-label">Matahari Terbit / Terbenar</span>
+                    <span class="metric-label">🌅 Matahari Terbit / Terbenar</span>
                     <span id="sun-times" class="metric-value">-- : --</span>
                 </div>
             </div>

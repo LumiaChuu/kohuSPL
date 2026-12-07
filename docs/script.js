@@ -39,13 +39,16 @@ document.addEventListener('DOMContentLoaded', function() {
         visuals: {
             sky: document.querySelector('.sky'),
             sun: document.querySelector('.sun'),
+            sunRays: document.querySelector('.sun-rays'),
             moon: document.querySelector('.moon'),
             stars: document.querySelector('.stars'),
             clouds: document.querySelectorAll('.cloud'),
             panel: document.querySelector('.solar-panel'),
             panelShadow: document.querySelector('.panel-shadow'),
+            panelCells: document.querySelector('.panel-cells'),
         },
         status: document.getElementById('day-night-status'),
+        powerIndicator: document.getElementById('power-indicator'),
     };
 
     // --- SIMULATION CONSTANTS & STATE ---
@@ -234,9 +237,18 @@ document.addEventListener('DOMContentLoaded', function() {
 
         updateDisplayValues(params, solarAngles);
         updateVisualization(params, solarAngles, power);
-        updateOutputMetrics(power, actualEfficiency);
+        const maxPower = params.area * 200;
+        updateOutputMetrics(power, actualEfficiency, maxPower);
         updateChart(params);
         updateFinancials(params);
+    }
+
+    function powerLevel(power, maxPower) {
+        const ratio = maxPower > 0 ? power / maxPower : 0;
+        if (ratio <= 0) return 'off';
+        if (ratio < 0.33) return 'good';
+        if (ratio < 0.7) return 'warn';
+        return 'bad';
     }
 
     function updateDisplayValues(params, solarAngles) {
@@ -254,9 +266,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
         // Day / night status
         const isNight = solarAngles.altitude <= 0;
-        const isDaytime = params.time >= 5 && params.time <= 19 && !isNight;
         dom.status.textContent = isNight ? 'Malam' : 'Siang';
         dom.status.className = 'status-badge' + (isNight ? ' night' : '');
+
+        // Power indicator color (updated with real power in updateVisualization)
     }
 
     function updateVisualization(params, solarAngles, power) {
@@ -280,6 +293,11 @@ document.addEventListener('DOMContentLoaded', function() {
             star.style.opacity = starOpacity;
         });
 
+        // Sun rays (same position as sun)
+        dom.visuals.sunRays.style.opacity = isNight ? 0 : Math.min(1, solarAngles.altitude / 45);
+        dom.visuals.sunRays.style.left = `${sunX}%`;
+        dom.visuals.sunRays.style.top = `${sunY}%`;
+
         // Sky color: day blue gradient → night dark gradient
         const t = isNight ? 1 : Math.max(0, solarAngles.altitude / 90);
         const hslTop = `hsl(200, 70%, ${50 - t * 50}%)`;
@@ -294,11 +312,30 @@ document.addEventListener('DOMContentLoaded', function() {
             cloud.style.opacity = Math.min(0.8, params.cloudCover * 2);
         });
 
-        // Panel angle and glow
+        // Panel angle, glow, and energized cells
         dom.visuals.panel.style.transform = `rotateX(${90 - params.panelAngle}deg)`;
         const maxPower = params.area * 200;
         const powerRatio = Math.min(power / maxPower, 1);
-        dom.visuals.panel.style.boxShadow = `0 0 ${20 * powerRatio}px 5px rgba(255, 215, 0, ${0.7 * powerRatio})`;
+        const level = powerLevel(power, maxPower);
+        const glowColor = level === 'good' ? 'rgba(34, 197, 94, 0.6)' :
+                          level === 'warn' ? 'rgba(234, 179, 8, 0.6)' :
+                          'rgba(239, 68, 68, 0.6)';
+        dom.visuals.panel.style.boxShadow = `0 0 ${20 * powerRatio}px 6px ${glowColor}`;
+
+        if (power > 0) {
+            dom.visuals.panel.classList.add('panel-energized');
+            dom.visuals.panelCells.style.background = `linear-gradient(180deg,
+                rgba(251, 191, 36, ${0.15 + 0.35 * powerRatio}) 0%,
+                rgba(14, 165, 233, ${0.12 + 0.28 * powerRatio}) 100%)`;
+        } else {
+            dom.visuals.panel.classList.remove('panel-energized');
+            dom.visuals.panelCells.style.background = `repeating-linear-gradient(45deg, #0f172a 0, #0f172a 2px, #334155 2px, #334155 4px)`;
+        }
+
+        // Power indicator dot
+        const dotColors = { off: '#94a3b8', good: '#22c55e', warn: '#eab308', bad: '#ef4444' };
+        dom.powerIndicator.style.backgroundColor = dotColors[level];
+        dom.powerIndicator.style.boxShadow = `0 0 10px ${dotColors[level]}`;
 
         // Panel shadow
         if (solarAngles.altitude > 1) {
@@ -311,8 +348,10 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    function updateOutputMetrics(power, actualEfficiency) {
+    function updateOutputMetrics(power, actualEfficiency, maxPower) {
+        const level = powerLevel(power, maxPower);
         dom.outputs.power.textContent = `${power.toFixed(1)} W`;
+        dom.outputs.power.className = 'metric-value' + (level === 'off' ? '' : ' ' + level);
         dom.outputs.actualEfficiency.textContent = `${(actualEfficiency * 100).toFixed(1)}%`;
     }
 
@@ -357,6 +396,12 @@ document.addEventListener('DOMContentLoaded', function() {
             const m = (t % 1) * 60;
             labels.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
         }
+
+        // Gradient stroke for the chart line
+        const gradient = ctx.createLinearGradient(0, 0, 0, 320);
+        gradient.addColorStop(0, 'rgba(14, 165, 233, 0.9)');
+        gradient.addColorStop(1, 'rgba(14, 165, 233, 0.35)');
+
         powerChart = new Chart(ctx, {
             type: 'line',
             data: {
@@ -364,26 +409,46 @@ document.addEventListener('DOMContentLoaded', function() {
                 datasets: [{
                     label: 'Produksi Daya (Watt)',
                     data: [],
-                    borderColor: '#007aff',
-                    backgroundColor: 'rgba(0, 122, 255, 0.15)',
-                    tension: 0.4,
+                    borderColor: gradient,
+                    backgroundColor: 'rgba(14, 165, 233, 0.12)',
+                    borderWidth: 3,
+                    borderCapStyle: 'round',
+                    tension: 0.45,
                     fill: true,
                     pointRadius: 0,
+                    pointHoverRadius: 6,
+                    pointHoverBackgroundColor: '#0ea5e9',
                 }],
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                animation: { duration: 0 },
+                animation: { duration: 700, easing: 'easeOutQuart' },
                 scales: {
-                    y: { beginAtZero: true, title: { display: true, text: 'Daya (W)' } },
-                    x: { title: { display: true, text: 'Waktu' } },
+                    y: {
+                        beginAtZero: true,
+                        title: { display: true, text: 'Daya (W)', color: '#64748b', font: { size: 12, weight: 600 } },
+                        ticks: { color: '#64748b', font: { size: 11 } },
+                        grid: { color: 'rgba(148, 163, 184, 0.15)', drawBorder: false },
+                    },
+                    x: {
+                        title: { display: true, text: 'Waktu', color: '#64748b', font: { size: 12, weight: 600 } },
+                        ticks: { color: '#64748b', font: { size: 11 } },
+                        grid: { display: false },
+                    },
                 },
                 plugins: {
                     legend: { display: false },
                     tooltip: {
                         mode: 'index',
                         intersect: false,
+                        backgroundColor: 'rgba(15, 23, 42, 0.85)',
+                        titleColor: '#f8fafc',
+                        bodyColor: '#cbd5e1',
+                        borderColor: 'rgba(14, 165, 233, 0.4)',
+                        borderWidth: 1,
+                        cornerRadius: 8,
+                        padding: { x: 10, y: 8 },
                         callbacks: {
                             label: ctx => `${ctx.parsed.y.toFixed(1)} W`,
                         },

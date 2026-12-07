@@ -24,6 +24,11 @@
     --sky-night-top: #020617;
     --sky-night-bottom: #0f172a;
 
+    /* Power colors */
+    --power-low: #22c55e;
+    --power-mid: #eab308;
+    --power-high: #ef4444;
+
     --radius: 16px;
     --radius-sm: 10px;
     --transition: 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
@@ -133,6 +138,36 @@ body {
     66% { transform: translate(-20px, 40px) scale(0.95); }
 }
 
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.fade-in-up {
+    animation: fadeInUp 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+}
+
+@keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 0.7; box-shadow: 0 0 8px currentColor; }
+    50% { transform: scale(1.25); opacity: 1; box-shadow: 0 0 16px currentColor; }
+}
+
+@keyframes sunRayRotate {
+    from { transform: translate(-50%, -50%) rotate(0deg); }
+    to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes energyFill {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+@keyframes panelGlow {
+    0%, 100% { box-shadow: 0 0 20px rgba(251, 191, 36, 0.4), inset 0 0 40px rgba(0,0,0,0.6); }
+    50% { box-shadow: 0 0 40px rgba(251, 191, 36, 0.7), inset 0 0 40px rgba(0,0,0,0.6); }
+}
+
 body.dark .blob-1 { background: #38bdf8; }
 body.dark .blob-2 { background: #fb923c; }
 
@@ -142,6 +177,23 @@ body.dark .blob-2 { background: #fb923c; }
 header {
     text-align: center;
     padding-top: 8px;
+}
+
+.header-top {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-bottom: 6px;
+}
+
+.power-indicator {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    box-shadow: 0 0 8px var(--text-muted);
+    animation: pulse 2s ease-in-out infinite;
 }
 
 .logo {
@@ -469,10 +521,32 @@ button {
 .sun::after {
     content: '';
     position: absolute;
-    inset: -12px;
+    inset: -14px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(251,191,36,0.4) 0%, transparent 70%);
+    background: radial-gradient(circle, rgba(251,191,36,0.45) 0%, transparent 70%);
     animation: pulse 3s ease-in-out infinite;
+}
+
+.sun-rays {
+    position: absolute;
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    border: 2px dashed rgba(251, 191, 36, 0.35);
+    transform: translate(-50%, -50%);
+    z-index: 11;
+    opacity: 0;
+    transition: opacity 0.6s ease, transform 0.6s ease;
+    will-change: transform, opacity;
+}
+
+.sun-rays::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border-top: 2px solid rgba(251, 191, 36, 0.45);
+    animation: sunRayRotate 12s linear infinite;
 }
 
 .moon {
@@ -591,6 +665,24 @@ body.dark .solar-panel {
     height: 100%;
     background: repeating-linear-gradient(45deg, #0f172a 0, #0f172a 2px, #334155 2px, #334155 4px);
     transition: background 0.5s ease;
+    position: relative;
+    overflow: hidden;
+}
+
+.panel-cells::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top,
+        rgba(251, 191, 36, 0) 60%,
+        rgba(251, 191, 36, 0.35) 100%);
+    opacity: 0;
+    transition: opacity 0.5s ease;
+    pointer-events: none;
+}
+
+.panel-energized .panel-cells::before {
+    opacity: 1;
 }
 
 .panel-stand {
@@ -730,7 +822,26 @@ body.dark .metric {
     color: var(--primary);
 }
 
+/* Metric value color by level */
+.metric-value.good { color: var(--power-low); }
+.metric-value.warn { color: var(--power-mid); }
+.metric-value.bad  { color: var(--power-high); }
+
 /* Chart */
+.chart-container {
+    height: 320px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.45), rgba(255,255,255,0.25));
+    border: 1px solid rgba(255,255,255,0.5);
+    border-radius: 16px;
+    backdrop-filter: blur(16px);
+    box-shadow: inset 0 2px 4px rgba(255,255,255,0.6);
+}
+
+body.dark .chart-container {
+    background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02));
+    border-color: rgba(255,255,255,0.1);
+    box-shadow: inset 0 2px 4px rgba(255,255,255,0.04);
+}
 .chart-container {
     height: 300px;
     background: rgba(255,255,255,0.3);
