@@ -3,8 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>kohuSPL | Simulasi Panel Surya Interaktif</title>
+    <meta name="description" content="Simulasi panel surya interaktif oleh kohuSPL — hitung produksi daya, energi harian, dan ROI instalasi surya Anda.">
+    <meta name="theme-color" content="#007aff">
+    <link rel="icon" type="image/svg+xml" href="kohutech-logo.svg">
     <link rel="stylesheet" href="styles.css">
+    <meta property="og:title" content="kohuSPL | Simulasi Panel Surya Interaktif">
+    <meta property="og:description" content="Simulasi panel surya interaktif — hitung produksi daya, energi harian, dan ROI.">
+    <meta property="og:type" content="website">
+    <title>kohuSPL | Simulasi Panel Surya Interaktif</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
     <script src="script.js" defer></script>
 </head>
@@ -13,75 +19,81 @@
         <header>
             <img src="kohutech-logo.svg" alt="kohuSPL Logo" class="logo">
             <h1>Simulasi Panel Surya Interaktif</h1>
+            <div class="header-controls">
+                <button id="theme-toggle" class="icon-button" aria-label="Ubah tema gelap/terang" title="Ubah tema">🌙</button>
+                <span id="day-night-status" class="status-badge">Siang</span>
+            </div>
         </header>
 
         <main class="simulation-container">
             <div class="controls">
                 <h2>Parameter Simulasi</h2>
                 <div class="control-group">
-                    <label for="day-of-year">Hari ke- (1-365)</label>
-                    <input type="range" id="day-of-year" min="1" max="365" value="172">
+                    <label for="day-of-year">Hari ke- (1–365)</label>
+                    <input type="range" id="day-of-year" min="1" max="365" value="172" aria-labelledby="day-of-year day-value">
                     <span id="day-value">172 (21 Juni)</span>
                 </div>
                 <div class="control-group">
                     <label for="time-of-day">Waktu (jam)</label>
-                    <input type="range" id="time-of-day" min="5" max="19" step="0.5" value="12">
+                    <input type="range" id="time-of-day" min="5" max="19" step="0.5" value="12" aria-labelledby="time-of-day time-value">
                     <span id="time-value">12:00</span>
                 </div>
                 <div class="control-group">
                     <label for="cloud-cover">Tingkat Awan (%)</label>
-                    <input type="range" id="cloud-cover" min="0" max="100" value="20">
+                    <input type="range" id="cloud-cover" min="0" max="100" value="20" aria-labelledby="cloud-cover cloud-value">
                     <span id="cloud-value">20%</span>
                 </div>
                 <div class="control-group">
                     <label for="temperature">Suhu Lingkungan (°C)</label>
-                    <input type="range" id="temperature" min="-10" max="50" value="25">
+                    <input type="range" id="temperature" min="-10" max="50" value="25" aria-labelledby="temperature temperature-value">
                     <span id="temperature-value">25°C</span>
                 </div>
 
                 <h2>Parameter Panel</h2>
-                 <div class="control-group">
+                <div class="control-group">
                     <label for="panel-area">Luas Panel (m²)</label>
-                    <input type="range" id="panel-area" min="1" max="50" value="10">
+                    <input type="range" id="panel-area" min="1" max="50" value="10" aria-labelledby="panel-area area-value">
                     <span id="area-value">10 m²</span>
                 </div>
                 <div class="control-group">
                     <label for="panel-efficiency">Efisiensi Panel (%)</label>
-                    <input type="range" id="panel-efficiency" min="15" max="25" step="0.1" value="22">
+                    <input type="range" id="panel-efficiency" min="15" max="25" step="0.1" value="22" aria-labelledby="panel-efficiency efficiency-value">
                     <span id="efficiency-value">22.0%</span>
                 </div>
                 <div class="control-group">
                     <label for="panel-angle">Sudut Kemiringan Panel (°)</label>
-                    <input type="range" id="panel-angle" min="0" max="90" value="15">
+                    <input type="range" id="panel-angle" min="0" max="90" value="15" aria-labelledby="panel-angle angle-value">
                     <span id="angle-value">15°</span>
                 </div>
 
                 <h2>Parameter Finansial</h2>
                 <div class="control-group">
                     <label for="system-cost">Biaya Sistem (Rp)</label>
-                    <input type="number" id="system-cost" value="25000000" step="1000000">
+                    <input type="number" id="system-cost" value="25000000" step="1000000" min="0">
                 </div>
                 <div class="control-group">
                     <label for="electricity-rate">Tarif Listrik (Rp/kWh)</label>
-                    <input type="number" id="electricity-rate" value="1445" step="50">
+                    <input type="number" id="electricity-rate" value="1445" step="50" min="0">
                 </div>
 
                 <div class="button-group">
-                    <button id="toggle-animation">▶️ Mulai Animasi Harian</button>
-                    <button id="reset-simulation">🔄 Reset</button>
+                    <button id="toggle-animation" class="button-primary">▶️ Mulai Animasi Harian</button>
+                    <button id="reset-simulation" class="button-secondary">🔄 Reset</button>
                 </div>
             </div>
 
             <div class="visualization">
-                <div class="sky">
-                    <div class="sun"></div>
+                <div class="sky" id="sky">
+                    <div class="sun" id="sun"></div>
+                    <div class="moon" id="moon"></div>
+                    <div class="stars" id="stars"></div>
                     <div class="cloud cloud1"></div>
                     <div class="cloud cloud2"></div>
                     <div class="cloud cloud3"></div>
                 </div>
                 <div class="panel-container">
-                    <div class="panel-shadow"></div>
-                    <div class="solar-panel">
+                    <div class="panel-shadow" id="panel-shadow"></div>
+                    <div class="solar-panel" id="solar-panel">
                         <div class="panel-cells"></div>
                     </div>
                     <div class="panel-stand"></div>
@@ -105,11 +117,11 @@
                     <span class="metric-label">Energi Harian (Estimasi)</span>
                     <span id="daily-energy" class="metric-value">0 kWh</span>
                 </div>
-                 <div class="metric">
+                <div class="metric">
                     <span class="metric-label">Efisiensi Aktual</span>
                     <span id="actual-efficiency" class="metric-value">0%</span>
                 </div>
-                 <div class="metric">
+                <div class="metric">
                     <span class="metric-label">Penghematan Bulanan</span>
                     <span id="monthly-savings" class="metric-value">Rp 0</span>
                 </div>
@@ -117,11 +129,19 @@
                     <span class="metric-label">Return on Investment (ROI)</span>
                     <span id="roi" class="metric-value">~ 0 tahun</span>
                 </div>
+                <div class="metric">
+                    <span class="metric-label">Matahari Terbit / Terbenar</span>
+                    <span id="sun-times" class="metric-value">-- : --</span>
+                </div>
             </div>
             <div class="chart-container">
                 <canvas id="power-chart"></canvas>
             </div>
         </section>
+
+        <footer>
+            <p>&copy; <span id="year"></span> kohuSPL — powered by <a href="https://kohutech.id" target="_blank" rel="noopener">KOHUTECH</a>. Simulasi estimatif, bukan jaminan produksi nyata.</p>
+        </footer>
     </div>
 </body>
 </html>
