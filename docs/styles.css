@@ -45,6 +45,8 @@
 
 html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
 }
 
 body {
@@ -59,11 +61,12 @@ body {
 .container {
     max-width: 1300px;
     margin: 24px auto;
-    padding: 0 20px;
+    padding-inline: max(20px, env(safe-area-inset-left, 0px)) max(20px, env(safe-area-inset-right, 0px));
     display: flex;
     flex-direction: column;
     gap: 28px;
     min-height: 100vh;
+    min-height: 100dvh;
 }
 
 /* ==========================================================================
@@ -200,7 +203,7 @@ header {
 }
 
 h1 {
-    font-size: 2.6rem;
+    font-size: clamp(1.55rem, 5.5vw, 2.6rem);
     font-weight: 800;
     letter-spacing: -1px;
     color: var(--text);
@@ -273,6 +276,7 @@ h1 {
     backdrop-filter: blur(16px);
     box-shadow: 0 20px 40px var(--shadow);
     max-height: 90vh;
+    max-height: 90dvh;
     overflow-y: auto;
     transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
@@ -345,6 +349,16 @@ input[type="range"]::-webkit-slider-thumb {
     transition: transform 0.1s;
 }
 
+input[type="range"]:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 6px;
+}
+
+button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
 input[type="range"]::-webkit-slider-thumb:hover {
     transform: scale(1.15);
 }
@@ -364,7 +378,7 @@ input[type="number"] {
     padding: 10px 14px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    font-size: 0.95rem;
+    font-size: 1rem; /* ≥16px mencegah zoom otomatis iOS Safari saat fokus */
     background: rgba(255,255,255,0.5);
     color: var(--text);
     transition: border-color 0.2s, box-shadow 0.2s;
@@ -599,7 +613,7 @@ button {
 
 .solar-panel {
     width: 260px;
-    height: 170px;
+    aspect-ratio: 26 / 17;
     border: 6px solid #334155;
     border-radius: 8px;
     transform-origin: bottom center;
@@ -650,9 +664,9 @@ button {
 .panel-shadow {
     position: absolute;
     bottom: -80px;
-    left: 50%;
-    width: 260px;
-    height: 170px;
+    left: 0;
+    width: 100%;
+    aspect-ratio: 26 / 17;
     background: rgba(0,0,0,0.18);
     filter: blur(14px);
     transform-origin: top center;
@@ -785,6 +799,7 @@ button {
 footer {
     margin-top: auto;
     padding: 26px 0 10px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
     text-align: center;
     color: var(--text-muted);
     font-size: 0.8rem;
@@ -800,6 +815,9 @@ footer {
     .simulation-container {
         grid-template-columns: 340px 1fr;
     }
+    .visualization {
+        height: 540px;
+    }
 }
 
 @media (max-width: 900px) {
@@ -811,10 +829,14 @@ footer {
     }
     .container {
         margin: 14px auto;
-        padding: 0 14px;
+        padding-inline: max(14px, env(safe-area-inset-left, 0px)) max(14px, env(safe-area-inset-right, 0px));
         gap: 22px;
     }
-    h1 { font-size: 2.1rem; }
+    /* Di layar sentuh/tablet kartu kontrol mengalir bersama halaman, tanpa scroll bersarang */
+    .controls {
+        max-height: none;
+        overflow-y: visible;
+    }
 }
 
 @media (max-width: 640px) {
@@ -822,10 +844,52 @@ footer {
         grid-template-columns: repeat(2, 1fr);
         gap: 12px;
     }
+    .metric { padding: 14px 10px; }
     .metric-value { font-size: 1.3rem; }
     .controls { padding: 20px; }
-    .visualization { height: 400px; }
+    .output-container { padding: 20px; }
+    .visualization { height: 430px; }
+    .chart-container { height: 260px; }
     .header-controls { gap: 8px; }
+
+    /* Panel, rumah, dan benda langit mengecil mengikuti lebar layar */
+    .solar-panel { width: min(260px, 62vw); }
+    .panel-shadow { bottom: -52px; }
+    .sun, .moon { width: 44px; height: 44px; }
+    .sun-rays { width: 110px; height: 110px; }
+    .house { right: 6%; bottom: 25%; }
+    .house-body { width: 100px; height: 78px; }
+    .house-roof { width: 124px; height: 44px; top: -44px; left: -12px; }
+
+    /* Blur besar mahal di GPU HP kelas bawah; perkecil tanpa mengorbankan keterbacaan */
+    .blob { filter: blur(40px); opacity: 0.38; }
+    header, .controls, .output-container, .chart-container { backdrop-filter: blur(8px); }
+}
+
+@media (max-width: 400px) {
+    .visualization { height: 380px; }
+    .solar-panel { width: min(260px, 66vw); }
+    .panel-shadow { bottom: -44px; }
+    .house-body { width: 76px; height: 60px; }
+    .house-roof { width: 94px; height: 34px; top: -34px; left: -9px; }
+    .metric { padding: 12px 8px; }
+    .metric-label { font-size: 0.68rem; }
+    .metric-value { font-size: 1.05rem; overflow-wrap: anywhere; }
+}
+
+/* Target sentuh lebih besar pada perangkat pointer kasar (HP/tablet) */
+@media (pointer: coarse) {
+    input[type="range"] { height: 10px; }
+    input[type="range"]::-webkit-slider-thumb { width: 26px; height: 26px; }
+    input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; }
+    input[type="number"] { padding: 12px 14px; }
+}
+
+/* HP landscape yang pendek: visualisasi tidak memakan seluruh tinggi layar */
+@media (max-height: 500px) and (orientation: landscape) {
+    .visualization { height: 330px; }
+    .container { min-height: auto; }
+    .controls { max-height: none; overflow-y: visible; }
 }
 
 /* Reduced motion */
