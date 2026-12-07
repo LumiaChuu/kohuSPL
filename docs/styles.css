@@ -4,7 +4,7 @@
    Design tokens
    ========================================================================== */
 :root {
-    /* Light theme */
+    /* Theme (selalu terang) */
     --bg-color: #f5f7fa;
     --panel-bg: rgba(255, 255, 255, 0.7);
     --panel-border: rgba(255, 255, 255, 0.4);
@@ -24,34 +24,14 @@
     --sky-night-top: #020617;
     --sky-night-bottom: #0f172a;
 
-    /* Power colors */
-    --power-low: #22c55e;
+    /* Power colors (low = daya rendah, high = daya tinggi) */
+    --power-low: #ef4444;
     --power-mid: #eab308;
-    --power-high: #ef4444;
+    --power-high: #22c55e;
 
     --radius: 16px;
     --radius-sm: 10px;
     --transition: 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-}
-
-body.dark {
-    --bg-color: #020617;
-    --panel-bg: rgba(30, 41, 59, 0.6);
-    --panel-border: rgba(255, 255, 255, 0.08);
-    --primary: #38bdf8;
-    --primary-glow: rgba(56, 189, 248, 0.25);
-    --primary-hover: #0ea5e9;
-    --accent: #fb923c;
-    --accent-glow: rgba(251, 146, 60, 0.25);
-    --text: #f8fafc;
-    --text-muted: #94a3b8;
-    --border: rgba(255, 255, 255, 0.1);
-    --shadow: rgba(0, 0, 0, 0.5);
-
-    --sky-day-top: #1e3a8a;
-    --sky-day-bottom: #0f172a;
-    --sky-night-top: #020617;
-    --sky-night-bottom: #020617;
 }
 
 /* ==========================================================================
@@ -144,17 +124,17 @@ body {
 }
 
 .fade-in-up {
-    animation: fadeInUp 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+    animation: fadeInUp 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94) backwards;
 }
 
-@keyframes pulse {
+@keyframes indicatorPulse {
     0%, 100% { transform: scale(1); opacity: 0.7; box-shadow: 0 0 8px currentColor; }
     50% { transform: scale(1.25); opacity: 1; box-shadow: 0 0 16px currentColor; }
 }
 
 @keyframes sunRayRotate {
-    from { transform: translate(-50%, -50%) rotate(0deg); }
-    to { transform: translate(-50%, -50%) rotate(360deg); }
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
 }
 
 @keyframes energyFill {
@@ -167,9 +147,6 @@ body {
     0%, 100% { box-shadow: 0 0 20px rgba(251, 191, 36, 0.4), inset 0 0 40px rgba(0,0,0,0.6); }
     50% { box-shadow: 0 0 40px rgba(251, 191, 36, 0.7), inset 0 0 40px rgba(0,0,0,0.6); }
 }
-
-body.dark .blob-1 { background: #38bdf8; }
-body.dark .blob-2 { background: #fb923c; }
 
 /* ==========================================================================
    Header
@@ -198,16 +175,24 @@ header {
     border-radius: 50%;
     background: var(--text-muted);
     box-shadow: 0 0 8px var(--text-muted);
-    animation: pulse 2s ease-in-out infinite;
+    animation: indicatorPulse 2s ease-in-out infinite;
 }
 
 .logo {
-    max-width: 200px;
+    width: 200px;
+    max-width: 80%;
     height: auto;
     display: block;
     margin: 0 auto 14px;
     filter: drop-shadow(0 8px 20px rgba(0,0,0,0.12));
     transition: transform 0.4s ease, filter 0.4s ease;
+}
+
+.logo-text {
+    fill: var(--text);
+    font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+    font-weight: 800;
+    letter-spacing: -0.5px;
 }
 
 .logo:hover {
@@ -220,18 +205,18 @@ h1 {
     letter-spacing: -1px;
     color: var(--text);
     margin-bottom: 6px;
-    background: linear-gradient(135deg, var(--text) 0%, var(--primary) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: var(--text);
-    background-clip: text;
     filter: drop-shadow(0 2px 4px rgba(0,0,0,0.25));
 }
 
-body.dark h1 {
-    color: #f8fafc;
-    background: linear-gradient(135deg, #f8fafc 0%, var(--primary) 100%);
-    -webkit-text-fill-color: #f8fafc;
-    filter: drop-shadow(0 2px 8px rgba(0,0,0,0.45));
+/* Gradien teks hanya bila browser mendukungnya; selain itu warna solid di atas tetap dipakai */
+@supports (-webkit-background-clip: text) {
+    h1 {
+        background: linear-gradient(135deg, var(--text) 0%, var(--primary) 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        color: transparent;
+    }
 }
 
 .subtitle {
@@ -247,32 +232,6 @@ body.dark h1 {
     gap: 10px;
     margin-top: 16px;
     flex-wrap: wrap;
-}
-
-.icon-button {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    border: 1px solid var(--border);
-    background: var(--panel-bg);
-    color: var(--text);
-    cursor: pointer;
-    font-size: 1.35rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    backdrop-filter: blur(10px);
-    transition: all 0.25s ease;
-}
-
-.icon-button:hover {
-    transform: translateY(-2px);
-    border-color: var(--primary);
-    box-shadow: 0 8px 24px var(--primary-glow);
-}
-
-.icon-button:active {
-    transform: scale(0.94);
 }
 
 .status-badge {
@@ -409,10 +368,6 @@ input[type="number"] {
     background: rgba(255,255,255,0.5);
     color: var(--text);
     transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-body.dark input[type="number"] {
-    background: rgba(255,255,255,0.05);
 }
 
 input[type="number"]:focus {
@@ -603,10 +558,6 @@ button {
     will-change: transform, opacity;
 }
 
-body.dark .cloud {
-    background: rgba(203, 213, 225, 0.5);
-}
-
 .cloud::before, .cloud::after {
     content: '';
     position: absolute;
@@ -632,12 +583,9 @@ body.dark .cloud {
     height: 30%;
     background: linear-gradient(to bottom, #86efac, #4ade80, #22c55e);
     z-index: 2;
+    -webkit-mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
     mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
     transition: background 0.6s ease;
-}
-
-body.dark .ground {
-    background: linear-gradient(to bottom, #15803d, #064e3b, #065f46);
 }
 
 .panel-container {
@@ -659,10 +607,6 @@ body.dark .ground {
     transition: transform 0.5s ease, box-shadow 0.5s ease, border-color 0.4s ease;
     background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
     box-shadow: inset 0 0 40px rgba(0,0,0,0.6);
-}
-
-body.dark .solar-panel {
-    border-color: #475569;
 }
 
 .panel-cells {
@@ -751,9 +695,6 @@ body.dark .solar-panel {
     box-shadow: inset 0 -4px 0 rgba(0,0,0,0.15);
 }
 
-body.dark .house-body { background: #b91c1c; }
-body.dark .house-roof { background: #991b1b; }
-
 /* ==========================================================================
    Output & metrics
    ========================================================================== */
@@ -782,11 +723,6 @@ body.dark .house-roof { background: #991b1b; }
     transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
     position: relative;
     overflow: hidden;
-}
-
-body.dark .metric {
-    background: rgba(255,255,255,0.06);
-    border-color: rgba(255,255,255,0.1);
 }
 
 .metric::before {
@@ -828,36 +764,19 @@ body.dark .metric {
 }
 
 /* Metric value color by level (daya tinggi = hijau/baik) */
-.metric-value.low   { color: var(--power-high); }
+.metric-value.low   { color: var(--power-low); }
 .metric-value.fair  { color: var(--power-mid); }
-.metric-value.good  { color: var(--power-low); }
+.metric-value.good  { color: var(--power-high); }
 
 /* Chart */
 .chart-container {
+    position: relative;
     height: 320px;
     background: linear-gradient(180deg, rgba(255,255,255,0.45), rgba(255,255,255,0.25));
     border: 1px solid rgba(255,255,255,0.5);
     border-radius: 16px;
     backdrop-filter: blur(16px);
     box-shadow: inset 0 2px 4px rgba(255,255,255,0.6);
-}
-
-body.dark .chart-container {
-    background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02));
-    border-color: rgba(255,255,255,0.1);
-    box-shadow: inset 0 2px 4px rgba(255,255,255,0.04);
-}
-.chart-container {
-    height: 300px;
-    background: rgba(255,255,255,0.3);
-    border: 1px solid rgba(255,255,255,0.45);
-    border-radius: 14px;
-    backdrop-filter: blur(10px);
-}
-
-body.dark .chart-container {
-    background: rgba(255,255,255,0.04);
-    border-color: rgba(255,255,255,0.08);
 }
 
 /* ==========================================================================
@@ -907,7 +826,6 @@ footer {
     .controls { padding: 20px; }
     .visualization { height: 400px; }
     .header-controls { gap: 8px; }
-    .icon-button { width: 40px; height: 40px; font-size: 1.2rem; }
 }
 
 /* Reduced motion */

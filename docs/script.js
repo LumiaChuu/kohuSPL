@@ -34,7 +34,6 @@ document.addEventListener('DOMContentLoaded', function() {
         buttons: {
             animate: document.getElementById('toggle-animation'),
             reset: document.getElementById('reset-simulation'),
-            theme: document.getElementById('theme-toggle'),
         },
         visuals: {
             sky: document.querySelector('.sky'),
@@ -63,34 +62,14 @@ document.addEventListener('DOMContentLoaded', function() {
         cost: 25000000, rate: 1445
     };
 
-    // --- THEME (light / dark) ---
-    const THEME_KEY = 'ororaiss-theme';
-    function getSavedTheme() {
-        const saved = localStorage.getItem(THEME_KEY);
-        if (saved) return saved;
-        // Migrasi dari kunci lama
-        const legacy = localStorage.getItem('kohuspl-theme');
-        if (legacy) return legacy;
-        return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    }
-    function applyTheme(theme) {
-        document.body.classList.toggle('dark', theme === 'dark');
-        dom.buttons.theme.textContent = theme === 'dark' ? '☀️' : '🌙';
-        dom.buttons.theme.setAttribute('aria-pressed', theme === 'dark');
-        localStorage.setItem(THEME_KEY, theme);
-    }
-    function toggleTheme() {
-        applyTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
-    }
-
     // --- INITIALIZATION ---
     function init() {
-        applyTheme(getSavedTheme());
         setupEventListeners();
         initStars();
-        resetSimulation();
+        // Chart harus dibuat SEBELUM resetSimulation()/runFullUpdate() memanggil updateChart(),
+        // jika tidak updateChart membaca powerChart yang masih undefined dan melempar error.
         initChart();
-        runFullUpdate();
+        resetSimulation(); // resetSimulation sudah memanggil runFullUpdate()
     }
 
     function setupEventListeners() {
@@ -98,7 +77,6 @@ document.addEventListener('DOMContentLoaded', function() {
         Object.values(dom.inputs).forEach(input => input.addEventListener('input', runFullUpdate));
         dom.buttons.animate.addEventListener('click', toggleAnimation);
         dom.buttons.reset.addEventListener('click', resetSimulation);
-        dom.buttons.theme.addEventListener('click', toggleTheme);
     }
 
     function resetSimulation() {
@@ -137,27 +115,22 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function calculateSolarAngles(day, time, latitude = LATITUDE) {
         const declination = -23.45 * Math.cos((2 * Math.PI / 365) * (day + 10));
-        const hourAngle = 15 * (time - 12);
 
         const latRad = latitude * Math.PI / 180;
         const declRad = declination * Math.PI / 180;
-        const hourRad = hourAngle * Math.PI / 180;
+        const hourRad = (15 * (time - 12)) * Math.PI / 180;
 
         const sinAltitude = Math.sin(latRad) * Math.sin(declRad)
             + Math.cos(latRad) * Math.cos(declRad) * Math.cos(hourRad);
-        const altitudeRad = Math.asin(clamp(sinAltitude, -1, 1));
-        const altitude = altitudeRad * 180 / Math.PI;
+        const altitude = Math.asin(clamp(sinAltitude, -1, 1)) * 180 / Math.PI;
 
-        let azimuth = 180;
-        if (altitude > 0) {
-            const acosArg = clamp(
-                (Math.sin(declRad) - Math.sin(altitudeRad) * Math.sin(latRad))
-                / (Math.cos(altitudeRad) * Math.cos(latRad)),
-                -1, 1
-            );
-            const acosDeg = Math.acos(acosArg) * 180 / Math.PI;
-            azimuth = time <= 12 ? 180 - acosDeg : 180 + acosDeg;
-        }
+        // Azimuth sejati dari utara, searah jarum jam (0=Utara, 90=Timur, 180=Selatan, 360=Barat).
+        // Komponen timur/utara vektor matahari; atan2 menangani semua kuadran,
+        // termasuk matahari di utara saat tengah hari di belahan bumi selatan (mis. Jakarta, Juni).
+        const east = -Math.cos(declRad) * Math.sin(hourRad);
+        const north = Math.sin(declRad) * Math.cos(latRad)
+            - Math.cos(declRad) * Math.cos(hourRad) * Math.sin(latRad);
+        const azimuth = ((Math.atan2(east, north) * 180 / Math.PI) + 360) % 360;
 
         return { altitude, azimuth };
     }
@@ -172,10 +145,12 @@ document.addEventListener('DOMContentLoaded', function() {
         const airMass = 1 / (Math.sin(altRad) + 0.50572 * Math.pow(altRad * 180 / Math.PI + 6.07995, -1.6364));
         const directIrradiance = SOLAR_CONSTANT * Math.pow(0.7, Math.pow(airMass, 0.678)) * (1 - params.cloudCover);
 
-        // 2. Angle of Incidence Factor
+        // 2. Angle of Incidence Factor. Panel diasumsikan menghadap khatulistiwa:
+        // selatan (180°) di belahan utara, utara (0°) di belahan selatan.
+        const panelAzimuth = LATITUDE >= 0 ? 180 : 0;
         const incidenceAngle = Math.acos(clamp(
             Math.sin(altRad) * Math.cos(panelAngleRad)
-            + Math.cos(altRad) * Math.sin(panelAngleRad) * Math.cos((solarAngles.azimuth - 180) * Math.PI / 180),
+            + Math.cos(altRad) * Math.sin(panelAngleRad) * Math.cos((solarAngles.azimuth - panelAzimuth) * Math.PI / 180),
             -1, 1
         ));
         const angleFactor = Math.cos(incidenceAngle);
@@ -220,6 +195,24 @@ document.addEventListener('DOMContentLoaded', function() {
         return { sunrise, sunset };
     }
 
+    // Cache hasil bisection per hari agar tidak dihitung ulang di setiap update slider/animasi.
+    let sunTimesCache = { day: null, value: null };
+    function getSunTimes(day) {
+        if (sunTimesCache.day !== day) {
+            sunTimesCache = { day, value: calculateSunTimes(day) };
+        }
+        return sunTimesCache.value;
+    }
+
+    // Kurva daya sepanjang hari (05:00–19:00, interval 0,5 jam) — dipakai chart & energi harian.
+    function computePowerCurve(params) {
+        const data = [];
+        for (let t = 5; t <= 19; t += 0.5) {
+            data.push(calculatePower(params, calculateSolarAngles(params.day, t)).power);
+        }
+        return data;
+    }
+
     function formatTimeHM(decimalHours) {
         if (decimalHours == null) return '--';
         const totalMinutes = Math.round(decimalHours * 60);
@@ -242,8 +235,9 @@ document.addEventListener('DOMContentLoaded', function() {
         updateVisualization(params, solarAngles, power);
         const maxPower = params.area * 200;
         updateOutputMetrics(power, actualEfficiency, maxPower);
-        updateChart(params);
-        updateFinancials(params);
+        const powerCurve = computePowerCurve(params);
+        updateChart(powerCurve);
+        updateFinancials(params, powerCurve);
     }
 
     // Semantika benar: daya semakin tinggi, tingkat semakin baik.
@@ -256,8 +250,10 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function updateDisplayValues(params, solarAngles) {
-        const date = new Date(Date.UTC(2024, 0, params.day));
-        const options = { weekday: 'short', month: 'long', day: 'numeric' };
+        // Tahun non-kabisat (2023) agar pemetaan hari-ke sesuai kalender umum: hari 172 = 21 Juni.
+        // Tahun kabisat 2024 menggeser setelah Februari menjadi 20 Juni.
+        const date = new Date(Date.UTC(2023, 0, params.day));
+        const options = { month: 'long', day: 'numeric' };
         dom.values.day.textContent = `${params.day} (${date.toLocaleDateString('id-ID', options)})`;
         const hours = Math.floor(params.time);
         const minutes = (params.time % 1) * 60;
@@ -268,14 +264,15 @@ document.addEventListener('DOMContentLoaded', function() {
         dom.values.efficiency.textContent = `${(params.baseEfficiency * 100).toFixed(1)}%`;
         dom.values.angle.textContent = `${params.panelAngle}°`;
 
-        // Aksesibilitas slider
-        dom.sliders.day.setAttribute('aria-valuenow', params.day);
-        dom.sliders.time.setAttribute('aria-valuenow', params.time);
-        dom.sliders.cloud.setAttribute('aria-valuenow', Math.round(params.cloudCover * 100));
-        dom.sliders.temp.setAttribute('aria-valuenow', params.temp);
-        dom.sliders.area.setAttribute('aria-valuenow', params.area);
-        dom.sliders.efficiency.setAttribute('aria-valuenow', (params.baseEfficiency * 100).toFixed(1));
-        dom.sliders.angle.setAttribute('aria-valuenow', params.panelAngle);
+        // Aksesibilitas slider: nilai native range sudah ditangani browser,
+        // cukup sediakan aria-valuetext yang ramah screen reader (mis. "12:30", bukan 12.5)
+        dom.sliders.day.setAttribute('aria-valuetext', dom.values.day.textContent);
+        dom.sliders.time.setAttribute('aria-valuetext', dom.values.time.textContent);
+        dom.sliders.cloud.setAttribute('aria-valuetext', dom.values.cloud.textContent);
+        dom.sliders.temp.setAttribute('aria-valuetext', dom.values.temp.textContent);
+        dom.sliders.area.setAttribute('aria-valuetext', dom.values.area.textContent);
+        dom.sliders.efficiency.setAttribute('aria-valuetext', dom.values.efficiency.textContent);
+        dom.sliders.angle.setAttribute('aria-valuetext', dom.values.angle.textContent);
 
         // Day / night status
         const isNight = solarAngles.altitude <= 0;
@@ -288,23 +285,36 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function updateVisualization(params, solarAngles, power) {
         const isNight = solarAngles.altitude <= 0;
+        const { sunrise, sunset } = getSunTimes(params.day);
+        const maxAlt = Math.max(calculateSolarAngles(params.day, 12).altitude, 1);
 
-        // Sun / Moon position
-        const sunX = solarAngles.azimuth / 360 * 100;
-        const sunY = 90 - solarAngles.altitude;
+        // Posisi matahari mengikuti progres siang (terbit → terbenam), kiri → kanan.
+        // Memetakan azimuth mentah ke sumbu-X akan melompat saat matahari melintasi utara
+        // (tengah hari di belahan selatan, mis. Jakarta pada Juni).
+        let sunX, sunY;
+        if (!isNight && sunrise != null && sunset != null) {
+            const progress = clamp((params.time - sunrise) / (sunset - sunrise), 0, 1);
+            sunX = 10 + progress * 80;
+            sunY = 82 - clamp(solarAngles.altitude / maxAlt, 0, 1) * 68;
+        } else {
+            sunX = params.time <= 12 ? 5 : 95;
+            sunY = 95;
+        }
 
         dom.visuals.sun.style.left = `${sunX}%`;
         dom.visuals.sun.style.top = `${sunY}%`;
         dom.visuals.sun.style.opacity = isNight ? 0 : 1;
 
-        dom.visuals.moon.style.left = `${sunX}%`;
-        dom.visuals.moon.style.top = `${Math.min(100, 90 - solarAngles.altitude)}%`;
+        // Bulan bergerak dari barat (pagi) ke timur→barat secara dekoratif:
+        // kanan pada dini hari, kiri pada petang; lompatan terjadi saat bulan tak terlihat (siang).
+        const moonX = 88 - clamp((params.time - 5) / 14, 0, 1) * 76;
+        dom.visuals.moon.style.left = `${moonX}%`;
+        dom.visuals.moon.style.top = '26%';
         dom.visuals.moon.style.opacity = isNight ? 1 : 0;
 
-        // Stars
-        const starOpacity = isNight ? 1 : 0;
+        // Stars (pertahankan variasi kecerahan acak tiap bintang)
         dom.visuals.stars.querySelectorAll('.star').forEach(star => {
-            star.style.opacity = starOpacity;
+            star.style.opacity = isNight ? (star.dataset.baseOpacity || 1) : 0;
         });
 
         // Sun rays (same position as sun)
@@ -312,12 +322,14 @@ document.addEventListener('DOMContentLoaded', function() {
         dom.visuals.sunRays.style.left = `${sunX}%`;
         dom.visuals.sunRays.style.top = `${sunY}%`;
 
-        // Sky color: gunakan variabel CSS agar menghormati tema gelap/terang
-        const dayTop = getComputedStyle(document.documentElement).getPropertyValue('--sky-day-top').trim();
-        const dayBottom = getComputedStyle(document.documentElement).getPropertyValue('--sky-day-bottom').trim();
-        const nightTop = getComputedStyle(document.documentElement).getPropertyValue('--sky-night-top').trim();
-        const nightBottom = getComputedStyle(document.documentElement).getPropertyValue('--sky-night-bottom').trim();
-        const t = isNight ? 1 : Math.max(0, solarAngles.altitude / 90);
+        // Sky color: interpolasi antara warna siang dan malam simulasi
+        const skyStyles = getComputedStyle(document.documentElement);
+        const dayTop = skyStyles.getPropertyValue('--sky-day-top').trim();
+        const dayBottom = skyStyles.getPropertyValue('--sky-day-bottom').trim();
+        const nightTop = skyStyles.getPropertyValue('--sky-night-top').trim();
+        const nightBottom = skyStyles.getPropertyValue('--sky-night-bottom').trim();
+        // t=0 siang penuh (alt ≥ 18°), t=1 malam penuh (alt ≤ −10°); di antaranya transisi fajar/senja
+        const t = clamp((18 - solarAngles.altitude) / 28, 0, 1);
         const r1 = interpolateColor(dayTop, nightTop, t);
         const r2 = interpolateColor(dayBottom, nightBottom, t);
         dom.visuals.sky.style.background = `linear-gradient(to bottom, ${r1}, ${r2})`;
@@ -356,11 +368,12 @@ document.addEventListener('DOMContentLoaded', function() {
         dom.powerIndicator.style.backgroundColor = dotColors[level];
         dom.powerIndicator.style.boxShadow = `0 0 10px ${dotColors[level]}`;
 
-        // Panel shadow
+        // Panel shadow (arah mengikuti posisi matahari di layar)
         if (solarAngles.altitude > 1) {
-            const shadowSkew = -(solarAngles.azimuth - 180) * 0.4;
-            const shadowScaleY = 0.5 + solarAngles.altitude / 180;
-            dom.visuals.panelShadow.style.opacity = 0.1 + 0.2 * (solarAngles.altitude / 90);
+            const altRatio = clamp(solarAngles.altitude / maxAlt, 0, 1);
+            const shadowSkew = (50 - sunX) * 0.35;
+            const shadowScaleY = 0.5 + altRatio * 0.5;
+            dom.visuals.panelShadow.style.opacity = 0.1 + 0.2 * altRatio;
             dom.visuals.panelShadow.style.transform = `skew(${shadowSkew}deg) scaleY(${shadowScaleY})`;
         } else {
             dom.visuals.panelShadow.style.opacity = '0';
@@ -391,14 +404,11 @@ document.addEventListener('DOMContentLoaded', function() {
         return `rgb(${rgb.join(', ')})`;
     }
 
-    function updateFinancials(params) {
+    function updateFinancials(params, powerData) {
+        // Integrasi trapesium: energi = Σ (Pᵢ+Pᵢ₊₁)/2 × Δt (Δt = 0,5 jam)
         let dailyEnergyKWh = 0;
-        const powerData = [];
-        for (let t = 5; t <= 19; t += 0.5) {
-            const solarAngles = calculateSolarAngles(params.day, t);
-            const p = calculatePower(params, solarAngles).power;
-            dailyEnergyKWh += p * 0.5; // Power * 0.5 hour interval
-            powerData.push(p);
+        for (let i = 0; i < powerData.length - 1; i++) {
+            dailyEnergyKWh += ((powerData[i] + powerData[i + 1]) / 2) * 0.5;
         }
         dailyEnergyKWh /= 1000;
 
@@ -415,7 +425,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         // Sunrise / sunset
-        const { sunrise, sunset } = calculateSunTimes(params.day);
+        const { sunrise, sunset } = getSunTimes(params.day);
         if (sunrise != null && sunset != null) {
             dom.outputs.sunTimes.textContent = `${formatTimeHM(sunrise)} / ${formatTimeHM(sunset)}`;
         } else {
@@ -425,6 +435,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // --- CHART FUNCTIONS ---
     function initChart() {
+        // Bila CDN Chart.js gagal dimuat, simulasi tetap berjalan tanpa chart
+        if (typeof Chart === 'undefined') {
+            powerChart = null;
+            return;
+        }
         const ctx = document.getElementById('power-chart').getContext('2d');
         const labels = [];
         for (let t = 5; t <= 19; t += 0.5) {
@@ -433,8 +448,10 @@ document.addEventListener('DOMContentLoaded', function() {
             labels.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
         }
 
-        // Gradient stroke untuk garis chart (tinggi menyesuaikan canvas)
-        const gradient = ctx.createLinearGradient(0, 0, 0, ctx.canvas.height || 320);
+        // Gradient stroke untuk garis chart. Tinggi diambil dari kontainer (sudah pasti
+        // 320px dari CSS) karena atribut height canvas masih default sebelum Chart.js me-resize.
+        const chartHeight = ctx.canvas.parentElement?.clientHeight || 320;
+        const gradient = ctx.createLinearGradient(0, 0, 0, chartHeight);
         gradient.addColorStop(0, 'rgba(14, 165, 233, 0.9)');
         gradient.addColorStop(1, 'rgba(14, 165, 233, 0.35)');
 
@@ -494,12 +511,8 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    function updateChart(params) {
-        const powerData = [];
-        for (let t = 5; t <= 19; t += 0.5) {
-            const solarAngles = calculateSolarAngles(params.day, t);
-            powerData.push(calculatePower(params, solarAngles).power);
-        }
+    function updateChart(powerData) {
+        if (!powerChart) return;
         powerChart.data.datasets[0].data = powerData;
         powerChart.update('none');
     }
@@ -516,7 +529,8 @@ document.addEventListener('DOMContentLoaded', function() {
             star.style.height = `${size}px`;
             star.style.left = `${Math.random() * 100}%`;
             star.style.top = `${Math.random() * 100}%`;
-            star.style.opacity = Math.random() * 0.7 + 0.2;
+            star.dataset.baseOpacity = (Math.random() * 0.7 + 0.2).toFixed(2);
+            star.style.opacity = star.dataset.baseOpacity;
             starsContainer.appendChild(star);
         }
     }
@@ -534,13 +548,14 @@ document.addEventListener('DOMContentLoaded', function() {
             dom.buttons.animate.className = 'button-secondary';
             animationInterval = setInterval(() => {
                 let currentTime = parseFloat(dom.sliders.time.value);
-                currentTime += 0.25;
+                // Langkah 0,5 mengikuti step slider; langkah 0,25 akan dibulatkan browser ke step terdekat
+                currentTime += 0.5;
                 if (currentTime > 19) {
                     currentTime = 5;
                 }
                 dom.sliders.time.value = currentTime;
                 runFullUpdate();
-            }, 40);
+            }, 90);
         }
     }
 

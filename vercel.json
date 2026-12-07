@@ -1,8 +1,4 @@
 {
-  "builds": [
-    {
-      "src": "docs/**/*",
-      "use": "@vercel/static"
-    }
-  ]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "docs"
 }

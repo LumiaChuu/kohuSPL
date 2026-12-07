@@ -11,7 +11,7 @@
     <meta property="og:description" content="Simulasi panel surya interaktif — hitung produksi daya, energi harian, dan ROI.">
     <meta property="og:type" content="website">
     <title>Ororaiss | Simulasi Panel Surya Interaktif</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
     <script src="script.js" defer></script>
 </head>
 <body>
@@ -23,13 +23,12 @@
     <div class="container">
         <header class="fade-in-up">
             <div class="header-top">
-                <img src="kohutech-logo.svg" alt="Ororaiss Logo" class="logo">
+                <svg class="logo" viewBox="0 0 250 50" role="img" aria-label="Ororaiss"><text x="10" y="30" class="logo-text" font-size="24">Ororaiss</text></svg>
                 <div class="power-indicator" id="power-indicator" title="Indikator daya panel"></div>
             </div>
             <h1>Simulasi Panel Surya Interaktif</h1>
             <p class="subtitle">Hasilkan estimasi daya, energi, dan ROI instalasi surya Anda secara real-time.</p>
             <div class="header-controls">
-                <button id="theme-toggle" class="icon-button" aria-label="Ubah tema gelap/terang" title="Ubah tema">🌙</button>
                 <span id="day-night-status" class="status-badge">Siang</span>
             </div>
         </header>
@@ -39,39 +38,39 @@
                 <h2>☀️ Parameter Simulasi</h2>
                 <div class="control-group">
                     <label for="day-of-year">Hari ke- (1–365)</label>
-                    <input type="range" id="day-of-year" min="1" max="365" value="172" aria-labelledby="day-of-year day-value">
+                    <input type="range" id="day-of-year" min="1" max="365" value="172" aria-describedby="day-value">
                     <span id="day-value">172 (21 Juni)</span>
                 </div>
                 <div class="control-group">
                     <label for="time-of-day">Waktu (jam)</label>
-                    <input type="range" id="time-of-day" min="5" max="19" step="0.5" value="12" aria-labelledby="time-of-day time-value">
+                    <input type="range" id="time-of-day" min="5" max="19" step="0.5" value="12" aria-describedby="time-value">
                     <span id="time-value">12:00</span>
                 </div>
                 <div class="control-group">
                     <label for="cloud-cover">Tingkat Awan (%)</label>
-                    <input type="range" id="cloud-cover" min="0" max="100" value="20" aria-labelledby="cloud-cover cloud-value">
+                    <input type="range" id="cloud-cover" min="0" max="100" value="20" aria-describedby="cloud-value">
                     <span id="cloud-value">20%</span>
                 </div>
                 <div class="control-group">
                     <label for="temperature">Suhu Lingkungan (°C)</label>
-                    <input type="range" id="temperature" min="-10" max="50" value="25" aria-labelledby="temperature temperature-value">
+                    <input type="range" id="temperature" min="-10" max="50" value="25" aria-describedby="temperature-value">
                     <span id="temperature-value">25°C</span>
                 </div>
 
                 <h2>📐 Parameter Panel</h2>
                 <div class="control-group">
                     <label for="panel-area">Luas Panel (m²)</label>
-                    <input type="range" id="panel-area" min="1" max="50" value="10" aria-labelledby="panel-area area-value">
+                    <input type="range" id="panel-area" min="1" max="50" value="10" aria-describedby="area-value">
                     <span id="area-value">10 m²</span>
                 </div>
                 <div class="control-group">
                     <label for="panel-efficiency">Efisiensi Panel (%)</label>
-                    <input type="range" id="panel-efficiency" min="15" max="25" step="0.1" value="22" aria-labelledby="panel-efficiency efficiency-value">
+                    <input type="range" id="panel-efficiency" min="15" max="25" step="0.1" value="22" aria-describedby="efficiency-value">
                     <span id="efficiency-value">22.0%</span>
                 </div>
                 <div class="control-group">
                     <label for="panel-angle">Sudut Kemiringan Panel (°)</label>
-                    <input type="range" id="panel-angle" min="0" max="90" value="15" aria-labelledby="panel-angle angle-value">
+                    <input type="range" id="panel-angle" min="0" max="90" value="15" aria-describedby="angle-value">
                     <span id="angle-value">15°</span>
                 </div>
 
@@ -153,5 +152,6 @@
             <p>&copy; <span id="year"></span> Ororaiss. Simulasi estimatif, bukan jaminan produksi nyata.</p>
         </footer>
     </div>
+    <noscript><p style="text-align:center;padding:0 20px 24px">Simulasi ini memerlukan JavaScript. Aktifkan JavaScript di browser untuk menggunakannya.</p></noscript>
 </body>
 </html>
